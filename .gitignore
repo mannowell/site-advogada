@@ -9,6 +9,14 @@ lerna-debug.log*
 
 node_modules
 dist
+
+# Ambiente (nunca versionar valores reais)
+.env
+.env.*
+!.env.example
+
+# Testes/cobertura
+coverage
 dist-ssr
 *.local
 

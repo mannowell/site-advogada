@@ -1,4 +1,4 @@
-import { ShieldCheck, Globe, MessageCircle, ExternalLink } from 'lucide-react'
+import { ShieldCheck, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 const quickLinks = [
@@ -39,17 +39,6 @@ export default function Footer() {
             Há mais de 25 anos a ajudar famílias brasileiras a migrar para Portugal 
             com segurança, clareza e total cumprimento da lei.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            {[Globe, MessageCircle, ExternalLink].map((Icon, i) => (
-              <a
-                key={i}
-                href="#"
-                className="inline-flex items-center gap-1.5 rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-ink-200 transition-colors hover:bg-ink-800"
-              >
-                <Icon className="h-4 w-4 text-gold-400" />
-              </a>
-            ))}
-          </div>
         </div>
 
         {/* Quick Links */}
@@ -92,7 +81,7 @@ export default function Footer() {
           <p>© 2026 Dra. Ana Costa. Todos os direitos reservados.</p>
           <p>Conselho Regional de Lisboa · Ordem dos Advogados</p>
           <Link to="/admin" className="underline-offset-2 hover:underline">
-            🔒 Área da Advogada
+            Área da Advogada
           </Link>
         </div>
       </div>

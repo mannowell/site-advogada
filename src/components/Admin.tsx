@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { ShieldCheck, LogOut, Trash2, CheckCircle, Clock, Users, CalendarCheck, RefreshCw } from 'lucide-react'
 
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3010' : '')
+import { API_URL, apiErrorMessage } from '../lib/api'
 
 interface Lead {
   id: string
@@ -23,7 +23,7 @@ interface Agendamento {
   hora: string
   metodoPagamento: string
   valor: number
-  statusPagamento: 'pendente' | 'pago'
+  statusPagamento: 'pendente' | 'pago' | 'cancelado' | 'reembolsado'
   criadoEm: string
 }
 
@@ -48,11 +48,26 @@ function LoginView({ onLogin }: { onLogin: (token: string) => void }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ senha }),
       })
-      if (!r.ok) throw new Error('senha')
+      if (r.status === 401) {
+        setErro('Senha incorreta. Tente novamente.')
+        return
+      }
+      if (r.status === 503) {
+        setErro('O acesso ao painel ainda não está configurado no servidor.')
+        return
+      }
+      if (!r.ok) {
+        setErro('Não foi possível entrar neste momento. Tente novamente.')
+        return
+      }
       const data = await r.json()
+      if (!data || typeof data.token !== 'string') {
+        setErro('Resposta inesperada do servidor. Tente novamente.')
+        return
+      }
       onLogin(data.token)
     } catch {
-      setErro('Senha incorreta. Tente novamente.')
+      setErro('Não foi possível ligar ao servidor do painel.')
     } finally {
       setLoading(false)
     }
@@ -70,9 +85,11 @@ function LoginView({ onLogin }: { onLogin: (token: string) => void }) {
 
           <form onSubmit={entrar} className="mt-6 space-y-4">
             <div>
-              <label className="label-field">Senha de acesso</label>
+              <label className="label-field" htmlFor="admin-senha">Senha de acesso</label>
               <input
+                id="admin-senha"
                 type="password"
+                autoComplete="current-password"
                 className="input-field"
                 placeholder="••••••••"
                 value={senha}
@@ -111,10 +128,21 @@ export default function AdminPage() {
         setToken(null)
         return
       }
-      setLeads(await r1.json())
-      setAgendamentos(await r2.json())
+      if (!r1.ok || !r2.ok) {
+        setErro('O servidor do painel devolveu um erro ao carregar os dados.')
+        return
+      }
+      const dadosLeads: unknown = await r1.json()
+      const dadosAgendamentos: unknown = await r2.json()
+      if (!Array.isArray(dadosLeads) || !Array.isArray(dadosAgendamentos)) {
+        setErro('Resposta inesperada do servidor do painel.')
+        return
+      }
+      setErro('')
+      setLeads(dadosLeads as Lead[])
+      setAgendamentos(dadosAgendamentos as Agendamento[])
     } catch {
-      setErro('Não foi possível ligar à API. Verifica o túnel da porta 3010.')
+      setErro('Não foi possível ligar ao servidor do painel.')
     }
   }, [token])
 
@@ -127,29 +155,71 @@ export default function AdminPage() {
     setToken(novoToken)
   }
 
-  const sair = () => {
+  const sair = async () => {
+    try {
+      await fetch(`${API_URL}/api/logout`, {
+        method: 'POST',
+        headers: { 'x-admin-token': token ?? '' },
+      })
+    } catch {
+      // Mesmo sem rede, a sessão local termina já.
+    }
     sessionStorage.removeItem('adminToken')
     setToken(null)
+    setLeads([])
+    setAgendamentos([])
   }
 
   const apagarLead = async (id: string) => {
-    await fetch(`${API_URL}/api/leads/${id}`, { method: 'DELETE', headers: { 'x-admin-token': token! } })
-    setLeads(leads.filter((l) => l.id !== id))
+    if (!window.confirm('Apagar esta triagem definitivamente?')) return
+    try {
+      const r = await fetch(`${API_URL}/api/leads/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-token': token ?? '' },
+      })
+      if (!r.ok) throw new Error('delete')
+      setLeads((atuais) => atuais.filter((l) => l.id !== id))
+    } catch {
+      setErro('Não foi possível apagar a triagem. Atualize e tente novamente.')
+    }
   }
 
   const mudarPagamento = async (a: Agendamento) => {
+    // Só alterna entre pendente/pago; cancelado/reembolsado não são
+    // convertidos por engano a partir deste botão.
+    if (a.statusPagamento !== 'pendente' && a.statusPagamento !== 'pago') return
     const novoStatus = a.statusPagamento === 'pago' ? 'pendente' : 'pago'
-    await fetch(`${API_URL}/api/agendamentos/${a.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-admin-token': token! },
-      body: JSON.stringify({ statusPagamento: novoStatus }),
-    })
-    setAgendamentos(agendamentos.map((x) => (x.id === a.id ? { ...x, statusPagamento: novoStatus } : x)))
+    try {
+      const r = await fetch(`${API_URL}/api/agendamentos/${encodeURIComponent(a.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': token ?? '' },
+        body: JSON.stringify({ statusPagamento: novoStatus }),
+      })
+      if (!r.ok) {
+        const mensagem = await apiErrorMessage(r)
+        setErro(mensagem ?? 'Não foi possível atualizar o pagamento.')
+        return
+      }
+      setAgendamentos((atuais) =>
+        atuais.map((x) => (x.id === a.id ? { ...x, statusPagamento: novoStatus } : x)),
+      )
+    } catch {
+      setErro('Não foi possível ligar ao servidor do painel.')
+    }
   }
 
   const apagarAgendamento = async (id: string) => {
-    await fetch(`${API_URL}/api/agendamentos/${id}`, { method: 'DELETE', headers: { 'x-admin-token': token! } })
-    setAgendamentos(agendamentos.filter((x) => x.id !== id))
+    if (!window.confirm('Apagar este agendamento definitivamente?')) return
+    try {
+      const r = await fetch(`${API_URL}/api/agendamentos/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-token': token ?? '' },
+      })
+      if (!r.ok) throw new Error('delete')
+      setAgendamentos((atuais) => atuais.filter((x) => x.id !== id))
+    } catch {
+      setErro('Não foi possível apagar o agendamento. Atualize e tente novamente.')
+    }
   }
 
   if (!token) return <LoginView onLogin={fazerLogin} />
@@ -162,7 +232,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="eyebrow">Painel Admin</span>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-ink-900">Bem-vinda, Dra. Ana 👋</h2>
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-ink-900">Bem-vinda, Dra. Ana</h2>
           </div>
           <div className="flex gap-2">
             <button onClick={carregar} className="btn-ghost !py-2 !px-4 text-sm">
@@ -283,14 +353,22 @@ export default function AdminPage() {
                         : 'bg-orange-100 text-orange-700'
                     }`}
                   >
-                    {a.statusPagamento === 'pago' ? 'Pago ✅' : 'Pendente ⏳'}
+                    {a.statusPagamento === 'pago'
+                      ? 'Pago ✅'
+                      : a.statusPagamento === 'cancelado'
+                        ? 'Cancelado'
+                        : a.statusPagamento === 'reembolsado'
+                          ? 'Reembolsado'
+                          : 'Pendente ⏳'}
                   </span>
+                  {(a.statusPagamento === 'pendente' || a.statusPagamento === 'pago') && (
                   <button
                     onClick={() => mudarPagamento(a)}
                     className="rounded-full border border-ink-200 px-3 py-1 text-xs font-semibold text-ink-700 transition-colors hover:border-sage-500 hover:text-sage-700"
                   >
                     {a.statusPagamento === 'pago' ? 'Marcar pendente' : 'Marcar pago'}
                   </button>
+                  )}
                   <button
                     onClick={() => apagarAgendamento(a.id)}
                     className="rounded-full p-2 text-ink-400 transition-colors hover:bg-red-50 hover:text-red-600"
@@ -306,7 +384,7 @@ export default function AdminPage() {
 
         <p className="mt-6 flex items-center gap-2 text-xs text-ink-400">
           <CheckCircle className="h-4 w-4 text-sage-500" />
-          Os dados são guardados na VPS e ficam disponíveis mesmo depois de fechar o navegador.
+          Os dados ficam guardados no servidor da API e disponíveis depois de fechar o navegador. Trate-os como dados pessoais: não os partilhe fora do escritório.
         </p>
       </div>
     </section>

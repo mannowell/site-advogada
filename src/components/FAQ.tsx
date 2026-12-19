@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { whatsappUrl } from '../lib/config'
 
 const faqs = [
   {
@@ -59,6 +60,8 @@ export default function FAQ() {
               className="card overflow-hidden transition-all duration-300"
             >
               <button
+                type="button"
+                aria-expanded={openIndex === index}
                 onClick={() => setOpenIndex(openIndex === index ? null : index)}
                 className="flex w-full items-center justify-between p-6 text-left"
               >
@@ -84,7 +87,7 @@ export default function FAQ() {
           <p className="text-ink-700">Ainda com dúvidas?</p>
           <p className="text-sm text-ink-500 mt-1">A Dra. Ana ajuda a escolher o caminho certo</p>
           <a
-            href="https://wa.me/351917666929"
+            href={whatsappUrl()}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-whatsapp mt-4 inline-flex"
