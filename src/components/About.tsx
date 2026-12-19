@@ -1,5 +1,6 @@
 import { CheckCircle, Scale, BookOpen, FileCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { whatsappUrl } from '../lib/config'
 
 const highlights = [
   {
@@ -80,7 +81,7 @@ export default function About() {
                   Fazer Triagem <CheckCircle className="h-4 w-4" />
                 </Link>
                 <a
-                  href="https://wa.me/351917666929"
+                  href={whatsappUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-ghost text-white border-ink-700 hover:border-gold-400"

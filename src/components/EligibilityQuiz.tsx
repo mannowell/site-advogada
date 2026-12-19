@@ -1,94 +1,8 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle, Send, Loader2 } from 'lucide-react'
-
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3010' : '')
-
-const questions = [
-  {
-    id: 'income',
-    question: 'Qual é a sua principal fonte de renda?',
-    options: [
-      { value: 'passive', label: 'Aposentadoria / pensão / aluguéis (renda passiva)' },
-      { value: 'remote', label: 'Trabalho remoto / freelancer / nómada digital' },
-      { value: 'business', label: 'Tenho empresa ou quero abrir negócio em Portugal' },
-      { value: 'jobseek', label: 'Pretendo procurar emprego em Portugal' },
-      { value: 'none', label: 'Ainda não tenho renda fixa' },
-    ],
-  },
-  {
-    id: 'amount',
-    question: 'Qual o valor aproximado da sua renda mensal?',
-    options: [
-      { value: 'low', label: 'Até €1.000' },
-      { value: 'mid', label: '€1.000 a €2.500' },
-      { value: 'high', label: '€2.500 a €4.000' },
-      { value: 'veryhigh', label: 'Acima de €4.000' },
-      { value: 'variable', label: 'Varia mês a mês' },
-    ],
-  },
-  {
-    id: 'family',
-    question: 'Vai migrar com família?',
-    options: [
-      { value: 'alone', label: 'Sozinho(a)' },
-      { value: 'couple', label: 'Com cônjuge' },
-      { value: 'children', label: 'Com cônjuge e filhos' },
-      { value: 'alone_children', label: 'Só com os filhos' },
-    ],
-  },
-  {
-    id: 'ancestry',
-    question: 'Tem ascendência portuguesa ou já vive legalmente em Portugal há tempo?',
-    options: [
-      { value: 'ancestry', label: 'Tenho ascendente português (pai/mãe/avó)' },
-      { value: 'resident', label: 'Já vivo legalmente em Portugal' },
-      { value: 'no', label: 'Não, é a minha primeira vez' },
-    ],
-  },
-  {
-    id: 'timing',
-    question: 'Quando pretende mudar-se?',
-    options: [
-      { value: 'soon', label: 'Nos próximos 3 meses' },
-      { value: 'medium', label: 'Em 3 a 6 meses' },
-      { value: 'later', label: 'Mais de 6 meses' },
-      { value: 'undecided', label: 'Ainda não decidi' },
-    ],
-  },
-]
-
-const results: Record<string, { title: string; description: string; details: string; time: string }> = {
-  d7: {
-    title: 'Visto D7 — Visto de Residência para Aposentados e Rentistas',
-    description: 'Para quem tem rendimentos estáveis sem precisar de trabalhar.',
-    details: 'Aposentados, investidores com renda de aluguéis, dividendos ou pensões.',
-    time: '3 a 6 meses',
-  },
-  d8: {
-    title: 'Visto D8 — Visto para Nómadas Digitais',
-    description: 'Para quem trabalha remotamente para empresas fora de Portugal.',
-    details: 'Freelancers, nómadas digitais e trabalhadores remotos.',
-    time: '2 a 4 meses',
-  },
-  d2: {
-    title: 'Visto D2 — Visto de Empreendedorismo',
-    description: 'Para quem quer abrir ou investir num negócio em Portugal.',
-    details: 'Empreendedores, startups e investidores com plano de negócio.',
-    time: '4 a 8 meses',
-  },
-  jobseek: {
-    title: 'Visto de Procura de Trabalho',
-    description: 'Para entrar em Portugal e procurar emprego legalmente.',
-    details: 'Profissionais qualificados que querem trabalhar em Portugal.',
-    time: 'Até 180 dias',
-  },
-  citizenship: {
-    title: 'Cidadania Portuguesa',
-    description: 'Para brasileiros com vínculo legal a Portugal.',
-    details: 'Ascendência portuguesa ou 5 anos de residência legal.',
-    time: '12 a 36 meses',
-  },
-}
+import { whatsappUrl } from '../lib/config'
+import { API_URL } from '../lib/api'
+import { questions, results, calculateResult } from '../lib/quiz'
 
 export default function EligibilityQuiz() {
   const [step, setStep] = useState(0)
@@ -97,7 +11,7 @@ export default function EligibilityQuiz() {
   const [showForm, setShowForm] = useState(false)
   const [formData, setFormData] = useState({ name: '', email: '', phone: '' })
   const [sending, setSending] = useState(false)
-  const [sent, setSent] = useState(false)
+  const [sent, setSent] = useState<'guardado' | 'whatsapp' | null>(null)
   const [started, setStarted] = useState(false)
 
   const selectOption = (value: string) => {
@@ -108,23 +22,7 @@ export default function EligibilityQuiz() {
       setStep(step + 1)
     } else {
       // Calculate result
-      calculateResult(newAnswers)
-    }
-  }
-
-  const calculateResult = (answers: Record<string, string>) => {
-    if (answers.ancestry === 'ancestry') {
-      setResult('citizenship')
-    } else if (answers.income === 'passive') {
-      setResult('d7')
-    } else if (answers.income === 'remote') {
-      setResult('d8')
-    } else if (answers.income === 'business') {
-      setResult('d2')
-    } else if (answers.income === 'jobseek') {
-      setResult('jobseek')
-    } else {
-      setResult('d7')
+      setResult(calculateResult(newAnswers))
     }
   }
 
@@ -133,7 +31,7 @@ export default function EligibilityQuiz() {
     setAnswers({})
     setResult(null)
     setShowForm(false)
-    setSent(false)
+    setSent(null)
     setStarted(false)
   }
 
@@ -142,38 +40,43 @@ export default function EligibilityQuiz() {
     if (!result) return
     setSending(true)
 
-    // 1. Guardar o lead no painel da Dra. Ana
+    // 1. Guardar o lead no painel da Dra. Ana. Só dizemos que foi
+    // recebido se a API confirmar (2xx); caso contrário, o WhatsApp é o
+    // canal que resta e o ecrã final diz isso com clareza.
+    let guardado = false
     try {
-      await fetch(`${API_URL}/api/leads`, {
+      const r = await fetch(`${API_URL}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nome: formData.name,
-          email: formData.email,
-          telefone: formData.phone,
+          nome: formData.name.trim(),
+          email: formData.email.trim(),
+          telefone: formData.phone.trim(),
           visto: results[result].title,
           respostas: answers,
         }),
       })
+      guardado = r.ok
     } catch {
-      // API offline — o WhatsApp continua a funcionar como alternativa
+      guardado = false
     }
 
-    // 2. Abrir WhatsApp com a recomendação (bónus de conversão)
+    // 2. Abrir WhatsApp com a recomendação. Se o browser bloquear a
+    // janela, o ecrã final tem um botão para abrir manualmente.
     const mensagem = [
-      'Olá Dra. Ana! 👋 Fiz a triagem no site e recebi esta recomendação:',
+      'Olá Dra. Ana! Fiz a triagem no site e recebi esta recomendação:',
       '',
       `*${results[result].title}*`,
       '',
-      `Nome: ${formData.name}`,
-      `Email: ${formData.email}`,
-      formData.phone ? `Telefone/WhatsApp: ${formData.phone}` : '',
+      `Nome: ${formData.name.trim()}`,
+      `Email: ${formData.email.trim()}`,
+      formData.phone.trim() ? `Telefone/WhatsApp: ${formData.phone.trim()}` : '',
     ]
       .filter(Boolean)
       .join('\n')
-    window.open(`https://wa.me/351917666929?text=${encodeURIComponent(mensagem)}`, '_blank')
+    window.open(whatsappUrl(mensagem), '_blank', 'noopener,noreferrer')
     setSending(false)
-    setSent(true)
+    setSent(guardado ? 'guardado' : 'whatsapp')
   }
 
   // Intro screen
@@ -215,7 +118,7 @@ export default function EligibilityQuiz() {
             </div>
 
             <h3 className="mt-5 font-serif text-2xl text-ink-900">A sua recomendação</h3>
-            <p className="mt-2 text-sm text-ink-500">Com base nas suas respostas, o visto mais indicado é:</p>
+            <p className="mt-2 text-sm text-ink-500">Com base nas suas respostas, o caminho mais indicado é:</p>
 
             <div className="mt-5 rounded-2xl border border-gold-200 bg-gold-50 p-6">
               <p className="font-serif text-xl font-semibold text-gold-800">{r.title}</p>
@@ -223,7 +126,7 @@ export default function EligibilityQuiz() {
               <p className="mt-1 text-sm text-ink-500">{r.details}</p>
               <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-700">
                 <CheckCircle className="h-4 w-4" />
-                Aprovação: {r.time}
+                Prazo: {r.time}
               </p>
             </div>
 
@@ -232,7 +135,7 @@ export default function EligibilityQuiz() {
                 Enviar para a Dra. Ana <Send className="h-4 w-4" />
               </button>
               <a
-                href="https://wa.me/351917666929"
+                href={whatsappUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-whatsapp"
@@ -259,9 +162,13 @@ export default function EligibilityQuiz() {
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sage-100 text-sage-600 animate-scale-in">
                 <CheckCircle className="h-8 w-8" />
               </div>
-              <h3 className="mt-5 font-serif text-2xl text-ink-900">Recomendação enviada!</h3>
+              <h3 className="mt-5 font-serif text-2xl text-ink-900">
+                {sent === 'guardado' ? 'Recomendação registada!' : 'Falta confirmar no WhatsApp'}
+              </h3>
               <p className="mt-2 text-ink-600">
-                A Dra. Ana recebeu o seu resultado e entrará em contacto em breve.
+                {sent === 'guardado'
+                  ? 'O seu resultado ficou guardado para a Dra. Ana analisar. Se abriu o WhatsApp, envie a mensagem para falar diretamente com ela.'
+                  : 'Não conseguimos guardar o resultado no site neste momento. Envie a mensagem que abriu no WhatsApp para a Dra. Ana receber a sua triagem.'}
               </p>
               <button onClick={restart} className="btn-ghost mt-6">
                 Fazer nova triagem
@@ -289,9 +196,12 @@ export default function EligibilityQuiz() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="label-field">Nome</label>
+                <label className="label-field" htmlFor="quiz-nome">Nome</label>
                 <input
+                  id="quiz-nome"
                   type="text"
+                  autoComplete="name"
+                  maxLength={120}
                   className="input-field"
                   placeholder="Seu nome completo"
                   value={formData.name}
@@ -300,9 +210,12 @@ export default function EligibilityQuiz() {
                 />
               </div>
               <div>
-                <label className="label-field">Email</label>
+                <label className="label-field" htmlFor="quiz-email">Email</label>
                 <input
+                  id="quiz-email"
                   type="email"
+                  autoComplete="email"
+                  maxLength={254}
                   className="input-field"
                   placeholder="seu@email.com"
                   value={formData.email}
@@ -311,15 +224,23 @@ export default function EligibilityQuiz() {
                 />
               </div>
               <div>
-                <label className="label-field">Telefone / WhatsApp</label>
+                <label className="label-field" htmlFor="quiz-telefone">Telefone / WhatsApp</label>
                 <input
+                  id="quiz-telefone"
                   type="tel"
+                  autoComplete="tel"
+                  maxLength={30}
                   className="input-field"
                   placeholder="+351 912 345 678"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 />
               </div>
+              <p className="text-xs text-ink-500">
+                Ao enviar, os dados acima e as respostas da triagem são guardados para a
+                Dra. Ana responder ao seu pedido e a mensagem abre no WhatsApp. Não envie
+                documentos nem dados sensíveis nesta fase.
+              </p>
               <button
                 type="submit"
                 disabled={sending}
@@ -328,7 +249,7 @@ export default function EligibilityQuiz() {
                 {sending ? (
                   <><Loader2 className="h-4 w-4 animate-spin" /> Enviando...</>
                 ) : (
-                  <><Send className="h-4 w-4" /> Ver meu resultado</>
+                  <><Send className="h-4 w-4" /> Enviar triagem</>
                 )}
               </button>
             </form>

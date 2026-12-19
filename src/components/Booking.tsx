@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Calendar, CreditCard, Wallet, Landmark, BanknoteIcon, CheckCircle } from 'lucide-react'
+import { whatsappUrl } from '../lib/config'
 
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3010' : '')
+import { API_URL, apiErrorMessage } from '../lib/api'
+import { validateBooking } from '../lib/booking'
 
 const consultas = [
   { id: 'avaliacao', label: 'Consulta de Avaliação', desc: 'Análise completa do seu perfil', price: 150 },
@@ -33,8 +35,9 @@ export default function Booking() {
 
   const agendar = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!tipo || !metodo || !nome) {
-      setErro('Escolha o tipo de consulta, o método de pagamento e preencha o nome.')
+    const erroValidacao = validateBooking({ tipo, metodo, nome, email, telefone, data, hora })
+    if (erroValidacao) {
+      setErro(erroValidacao)
       return
     }
     setErro('')
@@ -44,9 +47,9 @@ export default function Booking() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nome,
-          email,
-          telefone,
+          nome: nome.trim(),
+          email: email.trim(),
+          telefone: telefone.trim(),
           tipoConsulta: consulta!.label,
           data,
           hora,
@@ -54,10 +57,18 @@ export default function Booking() {
           valor: consulta!.price,
         }),
       })
-      if (!r.ok) throw new Error('api')
+      if (!r.ok) {
+        const mensagem = await apiErrorMessage(r)
+        setErro(
+          mensagem
+            ? `Não foi possível registar: ${mensagem}`
+            : 'Não foi possível registar o agendamento neste momento. Tente novamente ou fale no WhatsApp.',
+        )
+        return
+      }
       setEnviado(true)
     } catch {
-      setErro('Não foi possível registar o agendamento. Tenta novamente ou fala no WhatsApp.')
+      setErro('Não foi possível ligar ao servidor de agendamentos. Tente novamente ou fale no WhatsApp.')
     } finally {
       setEnviando(false)
     }
@@ -72,7 +83,7 @@ export default function Booking() {
             Pronto para dar o primeiro passo?
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-ink-600">
-            Agende uma consulta ou fale agora mesmo no WhatsApp. Respondemos em minutos.
+            Peça uma consulta ou fale agora mesmo no WhatsApp. O pedido só fica confirmado depois de a Dra. Ana responder.
           </p>
         </div>
 
@@ -81,9 +92,9 @@ export default function Booking() {
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sage-100 text-sage-600 animate-scale-in">
               <CheckCircle className="h-8 w-8" />
             </div>
-            <h3 className="mt-5 font-serif text-2xl text-ink-900">Agendamento recebido! 🎉</h3>
+            <h3 className="mt-5 font-serif text-2xl text-ink-900">Pedido de agendamento registado!</h3>
             <p className="mt-2 text-ink-600">
-              A Dra. Ana recebeu o seu pedido e entrará em contacto para confirmar e enviar os dados de pagamento.
+              O pedido ficou guardado para a Dra. Ana analisar. Ela entrará em contacto para confirmar o dia/hora e, só então, enviar os dados de pagamento. Nenhum pagamento foi feito neste site.
             </p>
             <button onClick={() => { setEnviado(false); setTipo(null); setMetodo(null); setNome(''); setEmail(''); setTelefone(''); setData(''); setHora(''); }} className="btn-ghost mt-6">
               Fazer novo agendamento
@@ -125,18 +136,23 @@ export default function Booking() {
               <span className="label-field">Escolha o melhor dia e hora para si</span>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="label-field">Data</label>
+                  <label className="label-field" htmlFor="booking-data">Data</label>
                   <input
+                    id="booking-data"
                     type="date"
+                    required
+                    min={new Date().toISOString().slice(0, 10)}
                     className="input-field"
                     value={data}
                     onChange={(e) => setData(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className="label-field">Hora</label>
+                  <label className="label-field" htmlFor="booking-hora">Hora</label>
                   <input
+                    id="booking-hora"
                     type="time"
+                    required
                     className="input-field"
                     value={hora}
                     onChange={(e) => setHora(e.target.value)}
@@ -151,6 +167,9 @@ export default function Booking() {
               <div className="mt-3 space-y-3">
                 <input
                   type="text"
+                  autoComplete="name"
+                  maxLength={120}
+                  aria-label="Nome completo"
                   className="input-field"
                   placeholder="Nome completo *"
                   value={nome}
@@ -160,6 +179,9 @@ export default function Booking() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
                     type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    aria-label="Email"
                     className="input-field"
                     placeholder="Email"
                     value={email}
@@ -167,6 +189,9 @@ export default function Booking() {
                   />
                   <input
                     type="tel"
+                    autoComplete="tel"
+                    maxLength={30}
+                    aria-label="WhatsApp com DDI"
                     className="input-field"
                     placeholder="WhatsApp (com DDI)"
                     value={telefone}
@@ -178,7 +203,7 @@ export default function Booking() {
 
             {/* Payment Methods */}
             <div className="mt-8 border-t border-ink-100 pt-6">
-              <span className="label-field">Pagamento</span>
+              <span className="label-field">Pagamento (preferência)</span>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {paymentMethods.map((method) => (
                   <button
@@ -201,6 +226,12 @@ export default function Booking() {
 
             {erro && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
 
+            <p className="mt-6 text-xs text-ink-500">
+              O pagamento não é processado neste site: a escolha acima é só a sua
+              preferência e os dados de pagamento são enviados depois da confirmação.
+              Os dados do pedido são guardados apenas para a Dra. Ana responder.
+            </p>
+
             {/* CTA */}
             <div className="mt-8 flex flex-col gap-3">
               <button type="submit" disabled={enviando} className="btn-primary w-full">
@@ -211,7 +242,7 @@ export default function Booking() {
                 )}
               </button>
               <a
-                href="https://wa.me/351917666929"
+                href={whatsappUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-whatsapp w-full inline-flex justify-center"

@@ -1,5 +1,6 @@
 import { Star, Quote } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { whatsappUrl } from '../lib/config'
 
 const testimonials = [
   {
@@ -91,7 +92,7 @@ export default function Testimonials() {
           <p className="font-serif text-2xl text-ink-900">A próxima história de sucesso pode ser a sua</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link to="/triagem" className="btn-primary">Iniciar Triagem</Link>
-            <a href="https://wa.me/351917666929" target="_blank" rel="noopener noreferrer" className="btn-whatsapp">
+            <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="btn-whatsapp">
               Falar no WhatsApp
             </a>
           </div>

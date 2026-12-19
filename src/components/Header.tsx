@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Menu, X, ShieldCheck } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { whatsappUrl } from '../lib/config'
 
 const navLinks = [
   { label: 'Início', to: '/' },
@@ -47,7 +48,7 @@ export default function Header() {
 
         <div className="flex items-center gap-3">
           <a
-            href="https://wa.me/351917666929"
+            href={whatsappUrl()}
             target="_blank"
             rel="noopener noreferrer"
             className="hidden rounded-full border border-ink-200 px-4 py-2 text-sm font-semibold text-ink-700 transition-colors hover:border-gold-400 hover:text-gold-600 sm:inline-flex"
@@ -57,7 +58,8 @@ export default function Header() {
           <button
             onClick={() => setIsOpen(!isOpen)}
             className="rounded-full p-2 text-ink-800 lg:hidden"
-            aria-label="Abrir menu"
+            aria-label={isOpen ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={isOpen}
           >
             {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
@@ -81,7 +83,7 @@ export default function Header() {
               </Link>
             ))}
             <a
-              href="https://wa.me/351917666929"
+              href={whatsappUrl()}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 rounded-xl bg-gold-500 px-4 py-3 text-center text-sm font-semibold text-ink-950"

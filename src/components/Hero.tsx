@@ -1,5 +1,6 @@
 import { ArrowRight, Award, Users, Star, CheckCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { whatsappUrl } from '../lib/config'
 
 const stats = [
   { icon: Award, value: '25+', label: 'Anos de Experiência' },
@@ -39,7 +40,7 @@ export default function Hero() {
               Descubra seu Visto <ArrowRight className="h-4 w-4" />
             </Link>
             <a
-              href="https://wa.me/351917666929"
+              href={whatsappUrl()}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-whatsapp"

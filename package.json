@@ -1,13 +1,15 @@
 {
-  "name": "advogada-br",
+  "name": "site-advogada",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "lucide-react": "^1.28.0",
@@ -25,5 +27,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "vite": "^8.2.0"
-  }
+  },
+  "license": "UNLICENSED",
+  "description": "Site institucional de advogada de imigração (React + Vite) com triagem, agendamento e painel admin ligado à advogada-admin-api."
 }
